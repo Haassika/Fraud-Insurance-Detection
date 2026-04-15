@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analyst Investigation | FraudSentinels</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+    <nav class="glass"
+        style="margin: 1rem; padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
+        <h2 style="margin: 0;"><i class="fas fa-user-shield"></i> Analyst Portal</h2>
+        <div>
+            <span id="userNameDisplay" style="margin-right: 1rem; color: var(--text-muted);"></span>
+            <button onclick="logout()" class="btn btn-danger" style="padding: 0.5rem 1rem;">Logout</button>
+        </div>
+    </nav>
+
+    <div class="container" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+        <!-- Claim Input Form -->
+        <section class="glass stat-card">
+            <h3><i class="fas fa-file-invoice"></i> Claim Details</h3>
+            <form id="claimForm" style="margin-top: 1.5rem;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label>Claim ID</label>
+                        <input type="text" id="claim_id" placeholder="e.g. CLM-101" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Policy Holder</label>
+                        <input type="text" id="claim_name" placeholder="Enter full name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Total Claim Amount ($)</label>
+                        <input type="number" id="total_claim_amount" placeholder="e.g. 50000" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Annual Premium ($)</label>
+                        <input type="number" id="policy_annual_premium" placeholder="e.g. 1500" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Incident Hour (0-23)</label>
+                        <input type="number" id="incident_hour_of_the_day" placeholder="e.g. 14" required min="0"
+                            max="23">
+                    </div>
+                    <div class="form-group">
+                        <label>Vehicle Claim ($)</label>
+                        <input type="number" id="vehicle_claim" placeholder="e.g. 25000" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Injury Claim ($)</label>
+                        <input type="number" id="injury_claim" placeholder="e.g. 10000" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Policy State</label>
+                        <select id="policy_state">
+                            <option value="OH">OH</option>
+                            <option value="IN">IN</option>
+                            <option value="IL">IL</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Incident Severity</label>
+                        <select id="incident_severity">
+                            <option value="Major Damage">Major Damage</option>
+                            <option value="Minor Damage">Minor Damage</option>
+                            <option value="Total Loss">Total Loss</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Police Report</label>
+                        <select id="police_report_available">
+                            <option value="YES">YES</option>
+                            <option value="NO">NO</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Policy Bind Date</label>
+                        <input type="date" id="policy_bind_date" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Incident Date</label>
+                        <input type="date" id="incident_date" required>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-top: 1rem;">
+                    <label><i class="fas fa-align-left"></i> Incident Description</label>
+                    <textarea id="incident_description" rows="4" placeholder="Describe what happened — e.g. vehicle was parked overnight when collision occurred, no witnesses present..."></textarea>
+                </div>
+                <button type="button" id="predictBtn" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">
+                    Run AI Analysis <i class="fas fa-brain"></i>
+                </button>
+            </form>
+        </section>
+
+        <!-- Prediction Result -->
+        <section id="resultSection" class="glass stat-card" style="display: none;">
+            <h3><i class="fas fa-chart-pie"></i> Risk Evaluation</h3>
+            <div class="probability-text" id="probText">0%</div>
+            <div class="progress-container">
+                <div class="progress-track">
+                    <div id="probBar" class="progress-fill"></div>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin: 1.5rem 0;">
+                <span id="riskBadge" class="badge"></span>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.25rem;">
+                <div class="glass" style="padding: 0.75rem; border-radius: 8px; text-align: center;">
+                    <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;"><i class="fas fa-robot"></i> XGBoost Score</div>
+                    <div id="xgbScoreText" style="font-size: 1.25rem; font-weight: 700;">—</div>
+                </div>
+                <div class="glass" style="padding: 0.75rem; border-radius: 8px; text-align: center;">
+                    <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;"><i class="fas fa-brain"></i> LLM Score</div>
+                    <div id="llmScoreText" style="font-size: 1.25rem; font-weight: 700;">—</div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Analyst Decision / Notes</label>
+                <textarea id="analyst_decision" rows="3" placeholder="Enter investigation findings..."></textarea>
+            </div>
+
+            <button id="submitBtn" class="btn btn-success" style="width: 100%;" disabled>
+                Submit to Manager <i class="fas fa-paper-plane"></i>
+            </button>
+        </section>
+    </div>
+
+    <script src="/static/app.js"></script>
+    <script>
+        let lastPrediction = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (sessionStorage.getItem('userRole') !== 'analyst') {
+                window.location.href = '/static/index.html';
+            }
+            document.getElementById('userNameDisplay').textContent = `Analyst: ${sessionStorage.getItem('username')}`;
+        });
+
+        document.getElementById('predictBtn').addEventListener('click', async () => {
+            const formData = {
+                claim_id: document.getElementById('claim_id').value,
+                claim_name: document.getElementById('claim_name').value,
+                analyst_name: sessionStorage.getItem('username'),
+                total_claim_amount: parseFloat(document.getElementById('total_claim_amount').value),
+                policy_annual_premium: parseFloat(document.getElementById('policy_annual_premium').value),
+                incident_hour_of_the_day: parseInt(document.getElementById('incident_hour_of_the_day').value),
+                vehicle_claim: parseFloat(document.getElementById('vehicle_claim').value),
+                injury_claim: parseFloat(document.getElementById('injury_claim').value),
+                policy_bind_date: document.getElementById('policy_bind_date').value,
+                incident_date: document.getElementById('incident_date').value,
+                policy_state: document.getElementById('policy_state').value,
+                incident_severity: document.getElementById('incident_severity').value,
+                police_report_available: document.getElementById('police_report_available').value,
+                incident_description: document.getElementById('incident_description').value
+            };
+
+            const resultSection = document.getElementById('resultSection');
+            resultSection.style.display = 'block';
+            resultSection.scrollIntoView({ behavior: 'smooth' });
+
+            // Show loading state
+            document.getElementById('xgbScoreText').textContent = '...';
+            document.getElementById('llmScoreText').textContent = '...';
+            document.getElementById('probText').textContent = 'Analyzing...';
+
+            try {
+                const response = await fetch('/api/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+
+                if (response.ok) {
+                    lastPrediction = await response.json();
+                    document.getElementById('submitBtn').disabled = false;
+                    animatePrediction(
+                        lastPrediction.fraud_probability,
+                        lastPrediction.risk_level,
+                        lastPrediction.xgb_score,
+                        lastPrediction.llm_score
+                    );
+                }
+            } catch (err) {
+                console.error(err);
+                document.getElementById('probText').textContent = 'Error';
+            }
+        });
+
+        function animatePrediction(prob, risk, xgbScore, llmScore) {
+            const probText = document.getElementById('probText');
+            const probBar = document.getElementById('probBar');
+            const riskBadge = document.getElementById('riskBadge');
+
+            const percent = Math.round(prob * 100);
+            probBar.style.width = `${percent}%`;
+
+            let current = 0;
+            const interval = setInterval(() => {
+                if (current >= percent) {
+                    clearInterval(interval);
+                }
+                probText.textContent = `${current}%`;
+                current++;
+            }, 10);
+
+            riskBadge.textContent = `${risk} RISK`;
+            riskBadge.className = `badge badge-${risk.toLowerCase()}`;
+
+            // Show sub-scores
+            const xgbEl = document.getElementById('xgbScoreText');
+            const llmEl = document.getElementById('llmScoreText');
+            if (xgbScore !== undefined) xgbEl.textContent = `${Math.round(xgbScore * 100)}%`;
+            if (llmScore !== undefined) llmEl.textContent = `${Math.round(llmScore * 100)}%`;
+        }
+
+        document.getElementById('submitBtn').addEventListener('click', async () => {
+            const formData = {
+                claim_id: document.getElementById('claim_id').value,
+                claim_name: document.getElementById('claim_name').value,
+                analyst_name: sessionStorage.getItem('username'),
+                total_claim_amount: parseFloat(document.getElementById('total_claim_amount').value),
+                policy_annual_premium: parseFloat(document.getElementById('policy_annual_premium').value),
+                incident_hour_of_the_day: parseInt(document.getElementById('incident_hour_of_the_day').value),
+                vehicle_claim: parseFloat(document.getElementById('vehicle_claim').value),
+                injury_claim: parseFloat(document.getElementById('injury_claim').value),
+                policy_bind_date: document.getElementById('policy_bind_date').value,
+                incident_date: document.getElementById('incident_date').value,
+                policy_state: document.getElementById('policy_state').value,
+                incident_severity: document.getElementById('incident_severity').value,
+                police_report_available: document.getElementById('police_report_available').value,
+                incident_description: document.getElementById('incident_description').value,
+                fraud_probability: lastPrediction.fraud_probability,
+                xgb_score: lastPrediction.xgb_score,
+                llm_score: lastPrediction.llm_score,
+                risk_level: lastPrediction.risk_level,
+                analyst_decision: document.getElementById('analyst_decision').value
+            };
+
+            try {
+                const response = await fetch('/api/submit_claim', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+
+                if (response.ok) {
+                    alert('Investigation submitted successfully!');
+                    location.reload();
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        });
+    </script>
+</body>
+
+</html>
